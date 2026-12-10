@@ -152,6 +152,7 @@ nav {
   display: block; box-sizing: border-box;
 }
 .opt-add-btn:hover { border-color: var(--accent); color: var(--text1); }
+.opt-add-btn[hidden] { display: none; }   /* `display: block` above would otherwise beat the hidden attribute */
 .opt-panel-close {
   position: absolute; top: 12px; right: 12px;
   background: transparent; border: none; color: var(--text3);
