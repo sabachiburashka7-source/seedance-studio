@@ -12,7 +12,7 @@ AI video + image + ad generation app using BytePlus ModelArk (Seedance 2.0 video
 ## Deployment
 - **GitHub**: `sabachiburashka7-source/seedance-studio` (main branch)
 - **Vercel**: auto-deploys on push (moved here after the Render account was suspended)
-- **Vercel env vars**: `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `APP_URL`, `BYTEPLUS_API_KEY`, `ANTHROPIC_API_KEY`
+- **Vercel env vars**: `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `APP_URL`, `BYTEPLUS_API_KEY`, `ANTHROPIC_API_KEY`, `VIVIX_API_KEY` (optional — the Vivix W1.2 button only appears when it is set)
   (`FAL_API_KEY` is no longer read — the Topaz upscaler was removed; safe to delete from Vercel)
 
 ## Backend key details
@@ -116,6 +116,31 @@ SSO tokens expire quickly; re-run `arkcli auth login` when a command reports it 
 - **Output is hardcoded to 480p** for both models (`res = '480p'` in `doGenerate`). 2.5 can
   do 720p / 1080p (10-bit) and 2.0 can do 4K, but no resolution picker is exposed yet —
   `VID_MODELS[*].rates` and `VID_MODEL_INFO` already carry the per-tier prices for one
+
+### Vivix W1.2 (second video provider, added 2026-12-10)
+- Separate company and API: `https://api.vivix.ai`, `Authorization: Bearer $VIVIX_API_KEY`.
+  Docs: https://docs.vivix.ai/video-generation/w-video-generation. Every answer is an
+  envelope `{ code, message, data }`; `code: 0` is success.
+- Picker tag `vivix-w1-2` → model `vivix-w1.2` (standard speed, the cheapest). Our key
+  (checked with `GET /v1/models` on 2026-12-10) has `vivix-w1.2`, `vivix-w1`, `vivix-a1*`
+  only — **not** `-fast` / `-ultrafast` / `-auto`.
+- Goes through the same `/api/generate-video` and `/api/video-task` routes. The server
+  turns the Seedance-style `content` array into a Vivix job (`vivixSubmit`). Vivix job ids
+  are returned as `vx_<job_id>`, which is how `/api/video-task` knows to poll Vivix.
+- Fixed at **720p** (Vivix has no 480p). Ratios 16:9, 9:16, 1:1, 4:3, 3:4 — the page greys
+  out 21:9 for Vivix. No audio switch in the API, so the page hides the Audio row.
+  Duration 5–15 s per the docs (the live API's error message says 5–30).
+- References must be URLs from Vivix's own upload endpoints, so the server re-uploads:
+  images ≤10 MB (max 8), video ≤20 MB and ≤15 s. Bytes are sniffed for the MIME type
+  because Vivix rejects a declared type that doesn't match (20008).
+- `GET /api/video-models` → `{ vivix: true|false }`; the Vivix button is hidden until true.
+- **Pricing** (docs, listed as limited-time Black Friday rates, 720p standard): $0.005 per
+  output second; reference images $0.015 per request for 1–5 (+$0.015 each after);
+  reference video $0.06 per second. Charged at the usual ×1.3, rounded to 0.1 credit.
+  A 10 s text-to-video costs the customer ~$0.07 (vs ~$0.88 for Seedance 2.0 at 480p).
+  Re-check the docs page if Vivix ends the promo.
+- Error codes worth knowing: 10003 bad key, 10005 Vivix balance empty, 10008/30006/30008
+  busy (retried 3×), 30001/30009 content moderation, 20004 bad parameter.
 
 ### Video pricing (BytePlus list price, USD per million tokens)
 Tokens ≈ `(input video duration + output duration) × W × H × fps / 1024`.
