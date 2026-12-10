@@ -1,6 +1,6 @@
 # Lepton (Seedance Studio)
 
-AI video + image + ad generation app using BytePlus ModelArk (Seedance 2.0 video, Seedream 5.0 image) and Claude.
+AI video + image + ad generation app. Video page: Vivix W1.2 only (since 2026-12-10). Images: BytePlus Seedream 5.0 / GPT Image 2. Ads: Claude + gpt-image-2 + BytePlus Seedance 2.0.
 
 ## Files
 - `server.js` — Node.js backend (no npm, built-in modules only)
@@ -83,7 +83,7 @@ SSO tokens expire quickly; re-run `arkcli auth login` when a command reports it 
 - Response: Seedream returns a URL → server fetches the bytes and re-encodes as a base64 data URL before responding
 - Up to 4 attempts with backoff on 429s and 150s timeouts
 
-## Video generation (Seedance 2.0 / 2.5 via BytePlus)
+## Video generation (Seedance 2.0 / 2.5 via BytePlus) — no longer on the Video page, see Vivix below
 - `POST /api/generate-video` → submits the task, returns `{ id, model, duration, ratio, resolution }`
 - `GET  /api/video-task?id=<taskId>` → normalised `{ status, videoUrl, error, errorCode }`
 - Both require a session. They replaced the old `/proxy/` passthrough for video — the
@@ -117,33 +117,56 @@ SSO tokens expire quickly; re-run `arkcli auth login` when a command reports it 
   do 720p / 1080p (10-bit) and 2.0 can do 4K, but no resolution picker is exposed yet —
   `VID_MODELS[*].rates` and `VID_MODEL_INFO` already carry the per-tier prices for one
 
-### Vivix W1.2 (second video provider, added 2026-12-10)
-- Separate company and API: `https://api.vivix.ai`, `Authorization: Bearer $VIVIX_API_KEY`.
-  Docs: https://docs.vivix.ai/video-generation/w-video-generation. Every answer is an
-  envelope `{ code, message, data }`; `code: 0` is success.
-- Picker tag `vivix-w1-2` → model `vivix-w1.2` (standard speed, the cheapest). Our key
-  (checked with `GET /v1/models` on 2026-12-10) has `vivix-w1.2`, `vivix-w1`, `vivix-a1*`
-  only — **not** `-fast` / `-ultrafast` / `-auto`.
-- Goes through the same `/api/generate-video` and `/api/video-task` routes. The server
-  turns the Seedance-style `content` array into a Vivix job (`vivixSubmit`). Vivix job ids
-  are returned as `vx_<job_id>`, which is how `/api/video-task` knows to poll Vivix.
-- Fixed at **720p** (Vivix has no 480p). Ratios 16:9, 9:16, 1:1, 4:3, 3:4 — the page greys
-  out 21:9 for Vivix. No audio switch in the API, so the page hides the Audio row —
-  output always has sound.
-  Duration 5–15 s per the docs (the live API's error message says 5–30).
-- Real test on 2026-12-10: 5 s, 9:16, text-only → queued → processing → succeeded in
-  ~42 s; 720×1264 MP4 with an audio track, served from `clipgen-us.vivix.ai`.
-- References must be URLs from Vivix's own upload endpoints, so the server re-uploads:
-  images ≤10 MB (max 8), video ≤20 MB and ≤15 s. Bytes are sniffed for the MIME type
-  because Vivix rejects a declared type that doesn't match (20008).
-- `GET /api/video-models` → `{ vivix: true|false }`; the Vivix button is hidden until true.
-- **Pricing** (docs, listed as limited-time Black Friday rates, 720p standard): $0.005 per
-  output second; reference images $0.015 per request for 1–5 (+$0.015 each after);
-  reference video $0.06 per second. Charged at the usual ×1.3, rounded to 0.1 credit.
-  A 10 s text-to-video costs the customer ~$0.07 (vs ~$0.88 for Seedance 2.0 at 480p).
-  Re-check the docs page if Vivix ends the promo.
-- Error codes worth knowing: 10003 bad key, 10005 Vivix balance empty, 10008/30006/30008
-  busy (retried 3×), 30001/30009 content moderation, 20004 bad parameter.
+### Vivix W1.2 — the ONLY model on the Video page (since 2026-12-10)
+The owner asked to remove Seedance from the Video page and match the Vivix playground
+(https://platform.vivix.ai/video-gen/w1) option for option. Seedance code stays server
+side only (old jobs still poll; the Ads pipeline calls BytePlus directly).
+- API: `https://api.vivix.ai`, `Authorization: Bearer $VIVIX_API_KEY`. Docs:
+  https://docs.vivix.ai/video-generation/w-video-generation. Every answer is an envelope
+  `{ code, message, data }`; `code: 0` is success.
+- **Options on the page = the Vivix playground:**
+  - Speed → model id: Ultra Fast `vivix-w1.2-ultrafast` (default, as on Vivix), Fast
+    `vivix-w1.2-fast`, Auto `vivix-w1.2-auto`, Normal `vivix-w1.2`. `GET /v1/models` lists
+    only some of these, but all four are accepted by our key (checked 2026-12-10).
+  - Aspect ratio 16:9 / 9:16 / 4:3 / 3:4 / 1:1 (no 21:9). Duration 5–15 s (the API's own
+    error text says 5–30, the playground and docs say 15).
+  - Resolution 720p / 1080p / 2K (`1440p`). Prompt enhancement Standard / Enhanced (`pe_mode`).
+  - References: up to 8 images, 4 audio clips, 4 videos (audio and video ≤15 s each, ≤20 s
+    per kind in total). Or first / last frame — **frames can't be combined with references**
+    (Vivix 20004), checked on the page and in `vivixSubmit`.
+  - No audio switch: output always has sound.
+- **Uploads:** the page posts each file as raw bytes to `POST /api/vivix-upload?kind=images|audios|videos`
+  as soon as it's picked; the server forwards to Vivix `/v1/files/<kind>` and returns Vivix's
+  URL. Generate then sends only URLs. **Vercel refuses request bodies over ~4.5 MB**
+  (measured: 4 MB ok, 6 MB → 413), so the page caps files at 4 MB and shrinks images to
+  ≤2048 px JPEG. Bigger videos: paste a link (or library "Use as Ref") — the server
+  downloads links and re-uploads them at submit time (no size cap on that path besides
+  Vivix's 20 MB).
+- Vivix sniffs uploads and rejects a declared type that doesn't match (20008). Accepted
+  (tested): image/jpeg|png|webp, audio/mpeg|wav|mp4|ogg|webm (**not** audio/x-wav),
+  video/mp4|quicktime|webm. `sniffMime()` decides the type from the bytes.
+- `/api/generate-video` with `model: 'vivix-w1-2'` takes `{ prompt, speed, resolution, peMode,
+  ratio, duration, refImages[], refAudios[], refVideos[], firstFrame, lastFrame }`. Job ids
+  come back as `vx_<job_id>`, which is how `/api/video-task` knows to poll Vivix. The page
+  polls Vivix jobs every 10 s for 5 minutes, then every 30 s.
+- **Pricing** (docs, listed as limited-time rates), USD per output second:
+
+  | Speed | 720p | 1080p | 2K |
+  |---|---|---|---|
+  | Normal | 0.005 | 0.010 | 0.015 |
+  | Auto | 0.009 | 0.019 | 0.0285 |
+  | Fast | 0.016 | 0.030 | 0.045 |
+  | Ultra Fast | 0.028 | 0.040 | 0.060 |
+
+  Plus: reference images $0.015 per request for 1–5 (+$0.015 each after); audio $0.003 per
+  5 s (all clips together, rounded up); reference video $0.06 / $0.09 / $0.12 per second
+  (by output resolution). Frames are free. Customer pays ×1.3, rounded to 0.1 credit
+  ($0.033) — e.g. 10 s 720p: Normal $0.07, Ultra Fast $0.36. `VX` in the page holds these.
+- Real test 2026-12-10 (Normal, 5 s, 9:16): queued → processing → succeeded in ~42 s;
+  720×1264 MP4 with sound, served from `clipgen-us.vivix.ai`.
+- Error codes: 10003 bad key, 10005 Vivix balance empty, 10010 speed not enabled,
+  10008/30006/30008 busy (retried 3×), 30001/30009 moderation, 20004 bad parameter
+  (incl. "source image is inaccessible"), 20008 upload type mismatch.
 
 ### Video pricing (BytePlus list price, USD per million tokens)
 Tokens ≈ `(input video duration + output duration) × W × H × fps / 1024`.

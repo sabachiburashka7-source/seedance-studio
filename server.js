@@ -78,19 +78,25 @@ const VID_MODELS = {
     omniTaskType: true,
   },
   // Vivix W1.2 — a different provider (api.vivix.ai), see the Vivix section
-  // below. Only `vivix-w1.2` (standard speed, cheapest) is enabled on our key;
-  // -fast / -ultrafast / -auto are not. No 21:9, no 480p, no audio toggle.
+  // below. The only model the Video page offers since 2026-12-10. Options mirror
+  // the Vivix playground: 4 speeds (each its own model id), 3 resolutions,
+  // 5 ratios, 5–15 s, prompt enhancement, references or first/last frames.
+  // All four speed ids are accepted by our key (GET /v1/models lists only some).
   'vivix-w1-2': {
     id: 'vivix-w1.2',
     label: 'Vivix W1.2',
     provider: 'vivix',
+    speeds: { ultrafast: 'vivix-w1.2-ultrafast', fast: 'vivix-w1.2-fast', auto: 'vivix-w1.2-auto', normal: 'vivix-w1.2' },
+    defaultSpeed: 'ultrafast',
     minDur: 5, maxDur: 15,
-    ratios: ['16:9', '9:16', '1:1', '4:3', '3:4'],
-    resolution: '720p',
-    maxRefImages: 8,
+    ratios: ['16:9', '9:16', '4:3', '3:4', '1:1'],
+    resolutions: ['720p', '1080p', '1440p'],
+    maxRefs: { images: 8, audios: 4, videos: 4 },
   },
 };
-const VID_MODEL_DEFAULT = 'seedance-2-0';
+// Seedance stays wired up server side (old jobs still poll, the Ads page uses
+// BytePlus directly) but the Video page no longer offers it.
+const VID_MODEL_DEFAULT = 'vivix-w1-2';
 const VID_RATIOS      = ['21:9', '16:9', '4:3', '1:1', '3:4', '9:16'];
 const VID_RESOLUTIONS = ['480p', '720p', '1080p'];
 
@@ -103,13 +109,20 @@ function vidModel(tag) {
 // ── Vivix (W1.2 video) ───────────────────────────────────────────────────────
 // Docs: https://docs.vivix.ai/video-generation/w-video-generation
 //  - Every answer is an envelope { code, message, data }; code 0 = success.
-//  - References must be URLs returned by Vivix's own upload endpoints, so data
-//    URLs and temp-host video links are re-uploaded first (images ≤10 MB,
-//    videos ≤20 MB and ≤15 s). first/last-frame images can't be mixed with
-//    ref_* — we only use ref_images / ref_videos.
+//  - References and frames must be URLs from Vivix's own upload endpoints
+//    (`/v1/files/{images,audios,videos}`). The page uploads each file through
+//    /api/vivix-upload as soon as it's picked; links (library videos, pasted
+//    URLs) are downloaded here and re-uploaded at submit time.
+//  - Vivix sniffs uploads and rejects a declared type that doesn't match
+//    (20008). Accepted, tested 2026-12-10: image/jpeg|png|webp, audio/mpeg|wav
+//    (NOT audio/x-wav)|mp4|ogg|webm, video/mp4|quicktime|webm.
+//  - first/last frame images can't be combined with ref_* (20004).
 //  - Our job ids are prefixed `vx_` so /api/video-task knows where to poll.
 const VIVIX_JOB_PREFIX = 'vx_';
 const VIVIX_BUSY_CODES = [10008, 30006, 30008];       // rate limit / concurrency / capacity
+const VIVIX_UPLOAD_MB  = { images: 10, audios: 10, videos: 20 };
+const VIVIX_KIND_TYPE  = { images: 'image/', audios: 'audio/', videos: 'video/' };
+const VIVIX_KIND_LABEL = { images: 'image', audios: 'audio clip', videos: 'video' };
 
 async function vivixCall(method, p, { json, form, timeout = 60000 } = {}) {
   const headers = { 'Authorization': 'Bearer ' + VIVIX_API_KEY };
@@ -127,80 +140,116 @@ async function vivixCall(method, p, { json, form, timeout = 60000 } = {}) {
 // Turns a Vivix error code into something a customer can act on.
 function vivixFriendly(code, msg) {
   if (code === 10001 || code === 10003) return 'Vivix W1.2 is not set up on the server (API key missing or invalid).';
-  if (code === 10004 || code === 10005) return 'Vivix W1.2 is unavailable right now. Please try again later or use Seedance.';
-  if (code === 10010) return 'Vivix W1.2 is not enabled for this account.';
+  if (code === 10004 || code === 10005) return 'Video generation is unavailable right now. Please try again later.';
+  if (code === 10010) return 'This Vivix speed is not enabled for our account. Please pick another speed.';
   if (VIVIX_BUSY_CODES.includes(code)) return 'Vivix is busy right now. Please try again in a minute.';
-  if (code === 30001 || code === 30009) return 'Rejected — content policy violation. Adjust your prompt or images.';
+  if (code === 30001 || code === 30009) return 'Rejected — content policy violation. Adjust your prompt or references.';
+  if (code === 20008) return 'This file type is not supported. Use JPG/PNG/WEBP images, MP3/WAV/M4A audio or MP4/MOV/WEBM video.';
   return msg || 'Vivix error ' + code;
 }
 
-// Accepts a data URL or an http(s) link; returns { buf, mime }.
-async function refToBuffer(ref) {
-  const m = /^data:([^;,]+);base64,(.*)$/s.exec(ref || '');
-  if (m) return { buf: Buffer.from(m[2], 'base64'), mime: m[1] };
-  if (/^https?:\/\//.test(ref || '')) return { buf: await downloadBuffer(ref), mime: null };
-  throw new Error('Unsupported reference (must be an uploaded file or https link)');
-}
-
-// Vivix sniffs the bytes and rejects a declared type that doesn't match (20008).
-function sniffMime(buf, fallback) {
-  if (buf.length > 12) {
-    if (buf[0] === 0xFF && buf[1] === 0xD8) return 'image/jpeg';
-    if (buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))) return 'image/png';
-    if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
-    if (buf.toString('ascii', 4, 8) === 'ftyp') return buf.toString('ascii', 8, 10) === 'qt' ? 'video/quicktime' : 'video/mp4';
-    if (buf[0] === 0x1A && buf[1] === 0x45 && buf[2] === 0xDF && buf[3] === 0xA3) return 'video/webm';
+// What the bytes actually are — Vivix checks this against the declared type.
+function sniffMime(buf, kind, fallback) {
+  if (buf.length < 12) return fallback;
+  const a = (s, e) => buf.toString('ascii', s, e);
+  if (buf[0] === 0xFF && buf[1] === 0xD8) return 'image/jpeg';
+  if (buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))) return 'image/png';
+  if (a(0, 4) === 'RIFF' && a(8, 12) === 'WEBP') return 'image/webp';
+  if (a(0, 4) === 'RIFF' && a(8, 12) === 'WAVE') return 'audio/wav';
+  if (a(0, 3) === 'ID3' || (buf[0] === 0xFF && (buf[1] & 0xE0) === 0xE0)) return 'audio/mpeg';
+  if (a(0, 4) === 'OggS') return 'audio/ogg';
+  if (a(4, 8) === 'ftyp') {
+    const brand = a(8, 12);
+    if (/^(hei|mif1|msf1|hevc)/.test(brand)) return 'image/heic';
+    if (kind === 'audios') return 'audio/mp4';
+    return brand.startsWith('qt') ? 'video/quicktime' : 'video/mp4';
   }
+  if (buf[0] === 0x1A && buf[1] === 0x45 && buf[2] === 0xDF && buf[3] === 0xA3) return kind === 'audios' ? 'audio/webm' : 'video/webm';
   return fallback;
 }
 
-async function vivixUpload(kind, ref) {
-  const label = kind === 'images' ? 'image' : 'video';
-  const maxMB = kind === 'images' ? 10 : 20;
-  const { buf, mime } = await refToBuffer(ref);
-  const type = sniffMime(buf, mime);
-  if (!type || !type.startsWith(label === 'image' ? 'image/' : 'video/'))
-    throw new Error(`The reference ${label} could not be read — try a different file.`);
-  if (buf.length > maxMB * 1024 * 1024)
-    throw new Error(`Vivix accepts reference ${label}s up to ${maxMB} MB (this one is ${(buf.length / 1048576).toFixed(1)} MB).`);
-  const ext = type.split('/')[1].replace('quicktime', 'mov').replace('jpeg', 'jpg');
+// Uploads raw bytes to Vivix; returns the file URL a job can reference.
+async function vivixUploadBuffer(kind, buf) {
+  const label = VIVIX_KIND_LABEL[kind];
+  const type  = sniffMime(buf, kind, null);
+  if (!type || !type.startsWith(VIVIX_KIND_TYPE[kind]))
+    throw new Error(`This doesn't look like a supported ${label} — try a different file.`);
+  if (buf.length > VIVIX_UPLOAD_MB[kind] * 1024 * 1024)
+    throw new Error(`Vivix accepts ${label}s up to ${VIVIX_UPLOAD_MB[kind]} MB (this one is ${(buf.length / 1048576).toFixed(1)} MB).`);
+  const ext = type.split('/')[1].replace('quicktime', 'mov').replace('jpeg', 'jpg').replace('mpeg', 'mp3').replace('mp4', kind === 'audios' ? 'm4a' : 'mp4');
   const fd = new FormData();
   fd.append('file', new Blob([buf], { type }), `ref.${ext}`);
   const r = await vivixCall('POST', `/v1/files/${kind}`, { form: fd, timeout: 120000 });
-  if (!r.ok || !r.data?.url) throw new Error(`Could not upload the reference ${label}: ${vivixFriendly(r.code, r.error)}`);
+  if (!r.ok || !r.data?.url) throw new Error(`Could not upload the ${label}: ${vivixFriendly(r.code, r.error)}`);
   return r.data.url;
 }
 
-// Builds and submits one W1.2 job from the same `content` array the Seedance
-// path takes. Returns { jobId } or { status, error }.
-async function vivixSubmit(m, content, { ratio, dur }) {
-  const prompt = content.filter(c => c && c.type === 'text').map(c => String(c.text || '').trim()).filter(Boolean).join('\n');
-  const imgRefs = content.filter(c => c && c.type === 'image_url' && c.image_url?.url).map(c => c.image_url.url);
-  const vidRefs = content.filter(c => c && c.type === 'video_url' && c.video_url?.url).map(c => c.video_url.url);
-  if (imgRefs.length > m.maxRefImages)
-    return { status: 400, error: `Vivix W1.2 takes up to ${m.maxRefImages} reference images.` };
-  if (vidRefs.length > 1) return { status: 400, error: 'Vivix W1.2 takes one reference video here.' };
+// Already on Vivix → use as is. A data URL or another https link → re-upload.
+function isVivixUrl(u) { return /^https:\/\/([a-z0-9-]+\.)*vivix\.ai\//i.test(u || ''); }
+async function vivixEnsureUrl(kind, ref) {
+  if (isVivixUrl(ref)) return ref;
+  const m = /^data:([^;,]+);base64,(.*)$/s.exec(ref || '');
+  if (m) return vivixUploadBuffer(kind, Buffer.from(m[2], 'base64'));
+  if (/^https?:\/\//.test(ref || '')) {
+    let buf;
+    try { buf = await downloadBuffer(ref); }
+    catch (e) { throw new Error(`Could not download the reference ${VIVIX_KIND_LABEL[kind]} link: ${e.message}`); }
+    return vivixUploadBuffer(kind, buf);
+  }
+  throw new Error(`Unsupported reference ${VIVIX_KIND_LABEL[kind]} (must be an uploaded file or https link)`);
+}
 
-  const job = {
-    prompt,
-    duration: dur,
-    aspect_ratio: m.ratios.includes(ratio) ? ratio : '16:9',
-    resolution: m.resolution,
-    output_format: 'mp4',
+// Builds and submits one W1.2 job. `body` comes from the Video page:
+//   { prompt, speed, resolution, peMode, ratio, duration,
+//     refImages[], refAudios[], refVideos[], firstFrame, lastFrame }
+// (an older page may still send a Seedance-style `content` array — handled too).
+// Returns { jobId, model, ratio, resolution, duration } or { status, error }.
+async function vivixSubmit(m, body) {
+  const content = Array.isArray(body.content) ? body.content : [];
+  const fromContent = (type, key) => content.filter(c => c && c.type === type && c[key]?.url).map(c => c[key].url);
+  const urls = v => (Array.isArray(v) ? v : []).filter(u => typeof u === 'string' && u.trim()).map(u => u.trim());
+
+  const prompt = String(body.prompt || '').trim()
+    || content.filter(c => c && c.type === 'text').map(c => String(c.text || '').trim()).filter(Boolean).join('\n');
+  if (!prompt) return { status: 400, error: 'A text prompt is required' };
+
+  const model      = m.speeds[body.speed] || m.speeds[m.defaultSpeed];
+  const resolution = m.resolutions.includes(body.resolution) ? body.resolution : '720p';
+  const ratio      = m.ratios.includes(body.ratio) ? body.ratio : '16:9';
+  const duration   = Math.min(m.maxDur, Math.max(m.minDur, Math.round(Number(body.duration) || 10)));
+  const refs = {
+    images: [...urls(body.refImages), ...fromContent('image_url', 'image_url')],
+    audios: urls(body.refAudios),
+    videos: [...urls(body.refVideos), ...fromContent('video_url', 'video_url')],
   };
+  for (const kind of Object.keys(refs))
+    if (refs[kind].length > m.maxRefs[kind])
+      return { status: 400, error: `Vivix W1.2 takes up to ${m.maxRefs[kind]} reference ${VIVIX_KIND_LABEL[kind]}s.` };
+  const first = typeof body.firstFrame === 'string' && body.firstFrame.trim() ? body.firstFrame.trim() : null;
+  const last  = typeof body.lastFrame  === 'string' && body.lastFrame.trim()  ? body.lastFrame.trim()  : null;
+  const nRefs = refs.images.length + refs.audios.length + refs.videos.length;
+  if ((first || last) && nRefs)
+    return { status: 400, error: "First / last frames can't be combined with reference images, audio or video." };
+
+  const job = { prompt, duration, aspect_ratio: ratio, resolution, output_format: 'mp4' };
   try {
-    if (imgRefs.length) job.ref_images = (await Promise.all(imgRefs.map(u => vivixUpload('images', u)))).map(url => ({ url }));
-    if (vidRefs.length) job.ref_videos = (await Promise.all(vidRefs.map(u => vivixUpload('videos', u)))).map(url => ({ url }));
+    const field = { images: 'ref_images', audios: 'ref_audios', videos: 'ref_videos' };
+    for (const kind of Object.keys(refs))
+      if (refs[kind].length)
+        job[field[kind]] = (await Promise.all(refs[kind].map(u => vivixEnsureUrl(kind, u)))).map(url => ({ url }));
+    if (first) job.first_frame_image = await vivixEnsureUrl('images', first);
+    if (last)  job.last_frame_image  = await vivixEnsureUrl('images', last);
   } catch (e) {
     return { status: 400, error: e.message };
   }
 
-  console.log('[vivix] payload:', JSON.stringify({ model: m.id, jobs: [{ ...job, prompt: prompt.substring(0, 200) }] }));
+  const payload = { model, pe_mode: body.peMode === 'enhanced' ? 'enhanced' : 'standard', jobs: [job] };
+  console.log('[vivix] payload:', JSON.stringify({ ...payload, jobs: [{ ...job, prompt: prompt.substring(0, 200) }] }));
   const MAX_ATTEMPTS = 3;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     let r;
     try {
-      r = await vivixCall('POST', '/v1/videos/jobs', { json: { model: m.id, jobs: [job] }, timeout: 120000 });
+      r = await vivixCall('POST', '/v1/videos/jobs', { json: payload, timeout: 120000 });
     } catch (e) {
       console.error(`[vivix] submit attempt ${attempt}:`, e.message);
       if (attempt === MAX_ATTEMPTS) return { status: 502, error: 'Could not reach Vivix: ' + e.message };
@@ -208,12 +257,22 @@ async function vivixSubmit(m, content, { ratio, dur }) {
       continue;
     }
     const jobId = r.ok && r.data?.results?.[0]?.job_id;
-    if (jobId) return { jobId: VIVIX_JOB_PREFIX + jobId, aspect: job.aspect_ratio };
+    if (jobId) return { jobId: VIVIX_JOB_PREFIX + jobId, model, ratio, resolution, duration };
     console.error(`[vivix] submit attempt ${attempt} (HTTP ${r.status}, code ${r.code}):`, r.error);
     if (attempt === MAX_ATTEMPTS || !VIVIX_BUSY_CODES.includes(r.code))
       return { status: r.status >= 400 ? r.status : 502, error: vivixFriendly(r.code, r.error) };
     await new Promise(s => setTimeout(s, attempt * 5000));
   }
+}
+
+// Raw request body (file uploads), capped so a huge body can't pile up in memory.
+function readRawBody(req, maxBytes) {
+  return new Promise((resolve, reject) => {
+    const chunks = []; let n = 0;
+    req.on('data', c => { n += c.length; if (n <= maxBytes) chunks.push(c); });
+    req.on('end', () => n > maxBytes ? reject(new Error('File too large')) : resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
 }
 
 // ── Cloudflare R2 upload (AWS SigV4, no SDK) ─────────────────────────────────
@@ -1523,21 +1582,50 @@ async function handleRequest(req, res) {
     return sendJSON(res, 200, { balance: user.balance, added: amount });
   }
 
-  // Which optional video providers have a key on this server — the page hides
-  // a model's button until its key is set.
+  // Which optional video providers have a key on this server.
   if (url === '/api/video-models' && method === 'GET') {
     return sendJSON(res, 200, { vivix: !!VIVIX_API_KEY });
   }
 
-  // ── Seedance video generation (BytePlus Ark) ─────────────────────────────
-  // Replaces the open /proxy/ passthrough for video: the key stays server side,
-  // the session is checked, and the payload is validated per model.
+  // ── Vivix reference upload ───────────────────────────────────────────────
+  // The page posts each reference / frame file as raw bytes the moment it's
+  // picked; we pass it to Vivix and hand back Vivix's file URL. Vercel refuses
+  // request bodies over ~4.5 MB, so the page caps files at 4 MB.
+  if (url.startsWith('/api/vivix-upload') && method === 'POST') {
+    let buf;
+    try { buf = await readRawBody(req, 21 * 1024 * 1024); } // read before auth, like readBody
+    catch (e) { return sendJSON(res, 413, { error: 'File too large' }); }
+    const sess = getSession(req);
+    if (!sess) return sendJSON(res, 401, { error: 'Sign in to add references.' });
+    const kind = new URL('http://x' + url).searchParams.get('kind');
+    if (!VIVIX_KIND_TYPE[kind]) return sendJSON(res, 400, { error: 'Unknown reference type' });
+    if (!VIVIX_API_KEY) return sendJSON(res, 503, { error: 'Vivix W1.2 is not set up on the server yet' });
+    try {
+      const fileUrl = await vivixUploadBuffer(kind, buf);
+      console.log(`[vivix] uploaded ${kind.slice(0, -1)} ${(buf.length / 1024).toFixed(0)} KB (user ${sess.userId})`);
+      return sendJSON(res, 200, { url: fileUrl });
+    } catch (e) {
+      return sendJSON(res, 400, { error: e.message });
+    }
+  }
+
+  // ── Video generation ─────────────────────────────────────────────────────
+  // Vivix W1.2 is what the Video page sends. The Seedance (BytePlus) branch
+  // below stays for callers that still name a Seedance model.
   if (url === '/api/generate-video' && method === 'POST') {
     const body = await readBody(req); // read before auth — large base64 refs otherwise abort the request
     const sess = getSession(req);
     if (!sess) return sendJSON(res, 401, { error: 'Not authenticated' });
 
     const m = vidModel(body.model);
+    if (m.provider === 'vivix') {
+      if (!VIVIX_API_KEY) return sendJSON(res, 503, { error: 'Vivix W1.2 is not set up on the server yet' });
+      const out = await vivixSubmit(m, body);
+      if (!out.jobId) return sendJSON(res, out.status || 502, { error: out.error });
+      console.log(`[vivix] ${out.model} job ${out.jobId} — ${out.duration}s ${out.ratio} ${out.resolution} (user ${sess.userId})`);
+      return sendJSON(res, 200, { id: out.jobId, model: out.model, duration: out.duration, ratio: out.ratio, resolution: out.resolution });
+    }
+
     const content = Array.isArray(body.content) ? body.content : [];
     if (!content.some(c => c && c.type === 'text' && String(c.text || '').trim()))
       return sendJSON(res, 400, { error: 'A text prompt is required' });
@@ -1545,14 +1633,6 @@ async function handleRequest(req, res) {
     const ratio      = VID_RATIOS.includes(body.ratio) ? body.ratio : '9:16';
     const resolution = VID_RESOLUTIONS.includes(body.resolution) ? body.resolution : '480p';
     const dur        = Math.min(m.maxDur, Math.max(m.minDur, Math.round(Number(body.duration) || 10)));
-
-    if (m.provider === 'vivix') {
-      if (!VIVIX_API_KEY) return sendJSON(res, 503, { error: 'Vivix W1.2 is not set up on the server yet' });
-      const out = await vivixSubmit(m, content, { ratio, dur });
-      if (!out.jobId) return sendJSON(res, out.status || 502, { error: out.error });
-      console.log(`[vivix] ${m.id} job ${out.jobId} — ${dur}s ${out.aspect} ${m.resolution} (user ${sess.userId})`);
-      return sendJSON(res, 200, { id: out.jobId, model: m.id, duration: dur, ratio: out.aspect, resolution: m.resolution });
-    }
 
     const payload = {
       model: m.id,

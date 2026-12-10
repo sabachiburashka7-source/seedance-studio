@@ -246,6 +246,32 @@ body.mobile-mode .prompt-card textarea { min-height: 130px; font-size: 16px !imp
 }
 .vid-del:hover { color: var(--red); }
 
+/* ─── VIVIX REFERENCES + FRAMES (Video page) ─────────────────────── */
+.ref-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.ref-count { color: var(--text3); font-size: 12px; }
+.ref-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.ref-list:empty { display: none; }
+.ref-item { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface2); }
+.ref-item img, .ref-ico { width: 40px; height: 40px; border-radius: 6px; flex: none; }
+.ref-item img { object-fit: cover; }
+.ref-ico { display: flex; align-items: center; justify-content: center; font-size: 18px; background: var(--bg2); }
+.ref-name { flex: 1; min-width: 0; font-size: 12.5px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ref-meta { font-size: 11px; color: var(--text3); white-space: nowrap; }
+.ref-item button { background: none; border: none; color: var(--text3); font-size: 18px; cursor: pointer; line-height: 1; padding: 0 4px; }
+.ref-item button:hover { color: var(--red); }
+.ref-link-row { display: flex; gap: 8px; }
+.ref-link-row input { flex: 1; min-width: 0; background: var(--surface2); border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 9px 12px; color: var(--text); font-size: 13px; font-family: 'Manrope', sans-serif; outline: none; }
+.ref-link-row input:focus { border-color: var(--accent); }
+.ref-hint { font-size: 11px; color: var(--text3); margin-top: 8px; line-height: 1.5; }
+.frame-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.frame-slot { position: relative; aspect-ratio: 16 / 10; border: 2px dashed var(--border2); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; font-size: 12px; color: var(--text2); text-align: center; transition: border-color 0.2s; }
+.frame-slot:hover { border-color: var(--accent); }
+.frame-slot.filled { border-style: solid; border-color: var(--accent); }
+.frame-slot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.frame-status { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.55); color: #fff; font-size: 11px; padding: 3px 4px; }
+.frame-del { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%; border: none; background: rgba(0,0,0,0.6); color: #fff; font-size: 13px; line-height: 1; cursor: pointer; }
+#vid-speed-group .bg-btn, #vid-res-group .bg-btn, #vid-pe-group .bg-btn { flex: 1 1 auto; text-align: center; }
+
 /* ─── TIP BOX ─────────────────────────────────────────────────────── */
 .tip {
   background: var(--bg2);
@@ -1000,39 +1026,39 @@ body.mobile-mode .ads-grid { grid-template-columns: 1fr !important; }
         <textarea id="prompt" rows="5" placeholder="Describe your video in detail. Reference uploaded images as 'Image 1', 'Image 2', etc." data-i18n-ph="vid.placeholder"></textarea>
       </div>
 
-      <!-- IMAGES (optional) -->
-      <button class="opt-add-btn" id="gen-imgs-toggle" onclick="showOptSection('gen-imgs-panel','gen-imgs-toggle')" data-i18n="vid.addRefImgs">+ Add reference images (optional)</button>
-      <div class="panel" id="gen-imgs-panel" hidden>
-        <button class="opt-panel-close" onclick="hideGenImgsSection()" title="Remove">×</button>
-        <div class="panel-label" data-i18n="vid.refImgsLabel">Reference Images</div>
-        <div class="img-thumbs" id="img-thumbs"></div>
-        <label class="add-img-btn">
-          <span>＋</span> <span data-i18n="vid.addImages">Add Images</span>
-          <input type="file" id="img-input" accept="image/*" multiple onchange="addImages(this)">
-        </label>
-        <button id="clr-imgs" onclick="clearImgs()" hidden style="margin-left:8px;background:none;border:none;color:var(--text3);font-size:12px;cursor:pointer;font-family:'Manrope',sans-serif;" data-i18n="vid.clearAll">Clear all</button>
+      <!-- REFERENCES (optional) — Vivix: up to 8 images, 4 audio clips, 4 videos -->
+      <button class="opt-add-btn" id="gen-refs-toggle" onclick="showOptSection('gen-refs-panel','gen-refs-toggle')" data-i18n="vid.addRefs">+ Add references (optional)</button>
+      <div class="panel" id="gen-refs-panel" hidden>
+        <button class="opt-panel-close" onclick="hideRefsSection()" title="Remove">×</button>
+        <div class="panel-label" data-i18n="vid.refsLabel">Reference</div>
+        <div class="ref-row">
+          <label class="add-img-btn"><span>＋</span> <span data-i18n="vid.refImage">Image</span> <span class="ref-count" id="ref-count-images">(0/8)</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple onchange="addRefFiles('images', this)"></label>
+          <label class="add-img-btn"><span>＋</span> <span data-i18n="vid.refAudio">Audio</span> <span class="ref-count" id="ref-count-audios">(0/4)</span>
+            <input type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm" multiple onchange="addRefFiles('audios', this)"></label>
+          <label class="add-img-btn"><span>＋</span> <span data-i18n="vid.refVideo">Video</span> <span class="ref-count" id="ref-count-videos">(0/4)</span>
+            <input type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" multiple onchange="addRefFiles('videos', this)"></label>
+        </div>
+        <div class="ref-list" id="ref-list"></div>
+        <div class="ref-link-row">
+          <input type="url" id="ref-vid-link" placeholder="Or paste a video link (https://...)" data-i18n-ph="vid.refLinkPh"
+            onkeydown="if(event.key==='Enter')addRefVideoLink()">
+          <button class="add-img-btn" onclick="addRefVideoLink()" data-i18n="vid.add">Add</button>
+        </div>
+        <div class="ref-hint" data-i18n="vid.refsHint">Audio and video: up to 15 s each and 20 s in total. Files up to 4 MB — for a bigger video, paste a link.</div>
       </div>
 
-      <!-- VIDEO REF (optional) -->
-      <button class="opt-add-btn" id="gen-vid-toggle" onclick="showOptSection('gen-vid-panel','gen-vid-toggle')" data-i18n="vid.addRefVid">+ Add reference video (optional)</button>
-      <div class="panel" id="gen-vid-panel" hidden>
-        <button class="opt-panel-close" onclick="hideGenVidSection()" title="Remove">×</button>
-        <div class="panel-label" data-i18n="vid.refVidLabel">Reference Video</div>
-        <div style="font-size:11px;color:var(--text3);margin:-4px 0 8px" data-i18n="vid.maxDuration">Max 15 seconds. Longer videos will be rejected.</div>
-        <div class="vid-zone" id="vid-zone" onclick="document.getElementById('vid-file-input').click()">
-          <input type="file" id="vid-file-input" accept="video/*" style="display:none" onchange="uploadVidFile(this)">
-          <div id="vid-zone-inner">
-            <div class="vid-text" data-i18n="vid.clickUploadVid">Click to upload a reference video</div>
-          </div>
-          <button class="vid-del" id="vid-del" hidden onclick="clearVid(event)">×</button>
+      <!-- FRAMES (optional) — first and/or last frame; not together with references -->
+      <button class="opt-add-btn" id="gen-frames-toggle" onclick="showOptSection('gen-frames-panel','gen-frames-toggle')" data-i18n="vid.addFrames">+ Add first / last frame (optional)</button>
+      <div class="panel" id="gen-frames-panel" hidden>
+        <button class="opt-panel-close" onclick="hideFramesSection()" title="Remove">×</button>
+        <div class="panel-label" data-i18n="vid.framesLabel">Frames</div>
+        <div class="frame-row">
+          <div class="frame-slot" id="frame-first" onclick="pickFrame('first')"></div>
+          <div class="frame-slot" id="frame-last" onclick="pickFrame('last')"></div>
         </div>
-        <div style="position:relative">
-          <input type="url" id="vid-url-input" placeholder="https://... or click 'Use as Reference' on a library video"
-            style="width:100%;box-sizing:border-box;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--radius-sm);padding:10px 36px 10px 12px;color:var(--text);font-size:13px;font-family:'Manrope',sans-serif;outline:none;transition:border-color 0.2s"
-            oninput="onVidUrlInput(this.value)" onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor=vidUrl?'var(--green)':'var(--border)'">
-          <button onclick="clearVid()" title="Clear" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text3);font-size:18px;cursor:pointer;line-height:1;padding:2px 4px">×</button>
-        </div>
-        <div id="vid-url-status" style="margin-top:5px;font-size:11px"></div>
+        <input type="file" id="frame-input" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" style="display:none" onchange="onFramePicked(this)">
+        <div class="ref-hint" data-i18n="vid.framesHint">The video starts on the first frame and/or ends on the last one. Use the same picture for both to make a loop. Can't be combined with references.</div>
       </div>
 
       <!-- PROGRESS -->
@@ -1050,31 +1076,32 @@ body.mobile-mode .ads-grid { grid-template-columns: 1fr !important; }
     <div>
       <div class="panel" style="margin-bottom:0">
 
-        <!-- Model -->
+        <!-- Speed — each is its own Vivix W1.2 model; mirrors the Vivix playground -->
         <div class="setting-group">
-          <span class="setting-label" data-i18n="vid.model">Model</span>
-          <div class="btn-group" id="vid-model-group">
-            <button class="bg-btn active" data-value="seedance-2-0" onclick="onBtnGroup(this,'vid-model-group');onVidModelChange()">Seedance 2.0</button>
-            <button class="bg-btn" data-value="seedance-2-5" onclick="onBtnGroup(this,'vid-model-group');onVidModelChange()">Seedance 2.5</button>
-            <!-- shown by initVideoModels() once the server reports a Vivix key -->
-            <button class="bg-btn" data-value="vivix-w1-2" id="vid-model-vivix" style="display:none" onclick="onBtnGroup(this,'vid-model-group');onVidModelChange()">Vivix W1.2</button>
+          <span class="setting-label" data-i18n="vid.speed">Speed</span>
+          <div class="btn-group" id="vid-speed-group">
+            <button class="bg-btn active" data-value="ultrafast" onclick="onBtnGroup(this,'vid-speed-group');calcCost()" data-i18n="vid.ultrafast">Ultra Fast</button>
+            <button class="bg-btn" data-value="fast" onclick="onBtnGroup(this,'vid-speed-group');calcCost()" data-i18n="vid.fast">Fast</button>
+            <button class="bg-btn" data-value="auto" onclick="onBtnGroup(this,'vid-speed-group');calcCost()" data-i18n="vid.auto">Auto</button>
+            <button class="bg-btn" data-value="normal" onclick="onBtnGroup(this,'vid-speed-group');calcCost()" data-i18n="vid.normal">Normal</button>
           </div>
         </div>
 
-        <!-- Aspect Ratio -->
+        <!-- Aspect Ratio (Vivix: no 21:9) -->
         <div class="setting-group">
+          <span class="setting-label" data-i18n="vid.ratio">Aspect ratio</span>
           <div class="ratio-grid" id="ratio-group">
-            <button class="ratio-btn active" data-value="9:16" onclick="onBtnGroup(this,'ratio-group');calcCost()">9:16<span class="ratio-sub" data-i18n="ratio.vertical">Vertical</span></button>
             <button class="ratio-btn" data-value="16:9" onclick="onBtnGroup(this,'ratio-group');calcCost()">16:9<span class="ratio-sub" data-i18n="ratio.wide">Wide</span></button>
-            <button class="ratio-btn" data-value="1:1" onclick="onBtnGroup(this,'ratio-group');calcCost()">1:1<span class="ratio-sub" data-i18n="ratio.square">Square</span></button>
+            <button class="ratio-btn active" data-value="9:16" onclick="onBtnGroup(this,'ratio-group');calcCost()">9:16<span class="ratio-sub" data-i18n="ratio.vertical">Vertical</span></button>
             <button class="ratio-btn" data-value="4:3" onclick="onBtnGroup(this,'ratio-group');calcCost()">4:3<span class="ratio-sub" data-i18n="ratio.classic">Classic</span></button>
             <button class="ratio-btn" data-value="3:4" onclick="onBtnGroup(this,'ratio-group');calcCost()">3:4<span class="ratio-sub" data-i18n="ratio.portrait">Portrait</span></button>
-            <button class="ratio-btn" data-value="21:9" onclick="onBtnGroup(this,'ratio-group');calcCost()">21:9<span class="ratio-sub" data-i18n="ratio.ultra">Ultra</span></button>
+            <button class="ratio-btn" data-value="1:1" onclick="onBtnGroup(this,'ratio-group');calcCost()">1:1<span class="ratio-sub" data-i18n="ratio.square">Square</span></button>
           </div>
         </div>
 
         <!-- Duration -->
         <div class="setting-group">
+          <span class="setting-label" data-i18n="vid.duration">Duration</span>
           <span id="dur-sub" style="display:none"></span>
           <div class="dur-row">
             <input type="range" id="s-dur" min="5" max="15" value="10" oninput="setDur(this.value)">
@@ -1082,11 +1109,22 @@ body.mobile-mode .ads-grid { grid-template-columns: 1fr !important; }
           </div>
         </div>
 
-        <!-- Options -->
-        <div class="setting-group" id="vid-audio-group">
-          <div class="opt-row">
-            <div><div class="opt-label" data-i18n="vid.audio">Audio</div></div>
-            <label class="tog"><input type="checkbox" id="s-audio" checked><span class="tog-track"></span></label>
+        <!-- Resolution -->
+        <div class="setting-group">
+          <span class="setting-label" data-i18n="vid.resolution">Resolution</span>
+          <div class="btn-group" id="vid-res-group">
+            <button class="bg-btn active" data-value="720p" onclick="onBtnGroup(this,'vid-res-group');calcCost()">720p</button>
+            <button class="bg-btn" data-value="1080p" onclick="onBtnGroup(this,'vid-res-group');calcCost()">1080p</button>
+            <button class="bg-btn" data-value="1440p" onclick="onBtnGroup(this,'vid-res-group');calcCost()">2K</button>
+          </div>
+        </div>
+
+        <!-- Prompt enhancement (Vivix pe_mode) -->
+        <div class="setting-group">
+          <span class="setting-label" data-i18n="vid.promptEnh">Prompt enhancement</span>
+          <div class="btn-group" id="vid-pe-group">
+            <button class="bg-btn active" data-value="standard" onclick="onBtnGroup(this,'vid-pe-group')" data-i18n="vid.peStandard">Standard</button>
+            <button class="bg-btn" data-value="enhanced" onclick="onBtnGroup(this,'vid-pe-group')" data-i18n="vid.peEnhanced">Enhanced</button>
           </div>
         </div>
 
@@ -1295,9 +1333,8 @@ body.mobile-mode .ads-grid { grid-template-columns: 1fr !important; }
 // ══ STATE ══════════════════════════════════════════════════════════════
 let lib         = [];
 let jobs        = [];
-let imgs        = [];
-let vidUrl      = '';
-let vidDurSec   = 0;      // length of an uploaded reference video; 0 = unknown
+let vxRefs      = { images: [], audios: [], videos: [] };   // Video page references, uploaded to Vivix on pick
+let vxFrames    = { first: null, last: null };               // Video page first / last frame
 let progTmr     = null;
 let imgProgTmr  = null;
 let authToken   = localStorage.getItem('sd_token') || null;
@@ -1746,14 +1783,6 @@ function hideImgRefSection() {
   clearImgRef();
   hideOptSection('img-ref-panel', 'img-ref-toggle');
 }
-function hideGenImgsSection() {
-  clearImgs();
-  hideOptSection('gen-imgs-panel', 'gen-imgs-toggle');
-}
-function hideGenVidSection() {
-  clearVid();
-  hideOptSection('gen-vid-panel', 'gen-vid-toggle');
-}
 
 // ══ NAVIGATION ═════════════════════════════════════════════════════════
 function goPage(name, btn) {
@@ -1786,98 +1815,49 @@ function setDur(v) {
   document.getElementById('dur-sub').textContent = v + ' seconds';
   calcCost();
 }
-// Per-model duration limits and BytePlus list price (USD per million tokens),
-// as [no video input, with video input]. Mirrors VID_MODELS on the server.
-const VID_MODEL_INFO = {
-  'seedance-2-0': { label: 'Seedance 2.0', minDur: 5, maxDur: 15,
-                    rates: { '480p': [7.0, 4.3], '720p': [7.0, 4.3], '1080p': [7.7, 4.7] } },
-  'seedance-2-5': { label: 'Seedance 2.5', minDur: 5, maxDur: 30,
-                    rates: { '480p': [10.7, 6.4], '720p': [10.7, 6.4], '1080p': [11.7, 7.0] } },
-  // Vivix bills per second, not per token (docs.vivix.ai pricing, 720p, standard
-  // speed): $0.005/s of output, $0.015 per request with 1–5 reference images
-  // (+$0.015 each after the 5th), $0.06 per second of reference video.
-  // Mirrors VID_MODELS['vivix-w1-2'] on the server.
-  'vivix-w1-2':   { label: 'Vivix W1.2', minDur: 5, maxDur: 15, res: '720p', maxImgs: 8,
-                    ratios: ['16:9', '9:16', '1:1', '4:3', '3:4'], noAudioToggle: true,
-                    perSec: 0.005, imgFee: 0.015, refVidPerSec: 0.06 },
+// ══ VIVIX W1.2 ════════════════════════════════════════════════════════
+// The Video page offers only Vivix W1.2, with the same options as the Vivix
+// playground (platform.vivix.ai/video-gen/w1). Prices: docs.vivix.ai pricing
+// (listed as limited-time rates), USD per second of output video. The
+// customer pays ×1.3, rounded to 0.1 credit ($0.033). Mirrors
+// VID_MODELS['vivix-w1-2'] on the server.
+const VX = {
+  model: 'vivix-w1-2',
+  perSec: {
+    normal:    { '720p': 0.005, '1080p': 0.010, '1440p': 0.015 },
+    auto:      { '720p': 0.009, '1080p': 0.019, '1440p': 0.0285 },
+    fast:      { '720p': 0.016, '1080p': 0.030, '1440p': 0.045 },
+    ultrafast: { '720p': 0.028, '1080p': 0.040, '1440p': 0.060 },
+  },
+  refImgFee: 0.015,                                       // per request for 1–5 images, +$0.015 each after the 5th
+  refAudioPer5s: 0.003,                                   // all audio together, rounded up to 5 s blocks
+  refVidPerSec: { '720p': 0.06, '1080p': 0.09, '1440p': 0.12 },
+  max: { images: 8, audios: 4, videos: 4 },
+  maxClipSec: 15, maxTotalSec: 20,                        // per audio/video clip, and per kind in total
+  maxUploadMB: 4,                                         // Vercel refuses request bodies over ~4.5 MB
 };
-function vidModelTag()  { return getBtnGroupValue('vid-model-group') || 'seedance-2-0'; }
-function vidModelInfo() { return VID_MODEL_INFO[vidModelTag()] || VID_MODEL_INFO['seedance-2-0']; }
+function vxSpeed() { return getBtnGroupValue('vid-speed-group') || 'ultrafast'; }
+function vxRes()   { return getBtnGroupValue('vid-res-group')   || '720p'; }
+function vxPe()    { return getBtnGroupValue('vid-pe-group')    || 'standard'; }
 
-// The Vivix button stays hidden until the server says it has a Vivix key.
-async function initVideoModels() {
-  try {
-    const r = await fetch('/api/video-models');
-    const j = await r.json();
-    if (j.vivix) document.getElementById('vid-model-vivix').style.display = '';
-  } catch (e) { console.warn('[video-models]', e.message); }
-}
-
-// 2.5 runs to 30s, 2.0 stops at 15s — retune the slider and clamp the current
-// pick whenever the model changes. Vivix also has no 21:9 and no audio switch.
-function onVidModelChange() {
-  const info = vidModelInfo();
-  const sl   = document.getElementById('s-dur');
-  sl.min = info.minDur;
-  sl.max = info.maxDur;
-  if (+sl.value > info.maxDur) sl.value = info.maxDur;
-  if (+sl.value < info.minDur) sl.value = info.minDur;
-
-  document.querySelectorAll('#ratio-group button').forEach(b => {
-    const ok = !info.ratios || info.ratios.includes(b.dataset.value);
-    b.disabled = !ok;
-    b.style.opacity = ok ? '' : '0.32';
-    b.style.cursor  = ok ? '' : 'not-allowed';
-  });
-  if (info.ratios && !info.ratios.includes(getBtnGroupValue('ratio-group')))
-    onBtnGroup(document.querySelector('#ratio-group button[data-value="16:9"]'), 'ratio-group');
-  document.getElementById('vid-audio-group').style.display = info.noAudioToggle ? 'none' : '';
-
-  setDur(sl.value);
-}
 function computeVideoCost() {
-  const dur   = +document.getElementById('s-dur').value;
-  const res   = '480p';
-  const ratio = getBtnGroupValue('ratio-group') || '9:16';
-  const hasV  = vidUrl.trim().startsWith('http');
-
-  const vinfo = vidModelInfo();
-  if (vinfo.perSec) {
-    const nImg   = Math.min(imgs.length, vinfo.maxImgs || imgs.length);
-    const imgFee = nImg ? vinfo.imgFee * (1 + Math.max(0, nImg - 5)) : 0;
-    // A typed-in link has no known length, so price it at the 15 s maximum.
-    const vidFee = hasV ? vinfo.refVidPerSec * Math.ceil(vidDurSec || 15) : 0;
-    const raw    = dur * vinfo.perSec + imgFee + vidFee;
-    const cr     = Math.max(1, Math.round(raw * 1.3 / 0.033 * 10) / 10);
-    const usd    = cr * 0.033;
-    return { usd, gel: usd * 2.74, cr, hasV, hasI: nImg > 0, perM: null,
-             rateText: `$${vinfo.perSec.toFixed(3)}/s`, label: vinfo.label };
-  }
-
-  const sizeMap = {
-    '720p':  {'9:16':'720x1280','16:9':'1280x720','1:1':'960x960','4:3':'960x720','3:4':'720x960','21:9':'1280x544'},
-    '480p':  {'9:16':'480x864', '16:9':'864x480', '1:1':'640x640','4:3':'640x480','3:4':'480x640','21:9':'864x368'},
-    '1080p': {'9:16':'1080x1920','16:9':'1920x1080','1:1':'1440x1440','4:3':'1440x1080','3:4':'1080x1440','21:9':'1920x816'}
-  };
-  const [w, h] = ((sizeMap[res] || sizeMap['720p'])[ratio] || '720x1280').split('x').map(Number);
-
-  const fps  = 24;
-  const hasI = imgs.length > 0;
-  const tok   = dur * w * h * fps / 1024 * (hasV ? 2 : 1);
-  const info  = vidModelInfo();
-  const pair  = info.rates[res] || info.rates['480p'];
-  const perM  = hasV ? pair[1] : pair[0];
-  const rate  = perM * 1e-6;
-  const cr    = Math.round(tok * rate * 1.3 / 0.033 * 10) / 10;
-  const usd   = cr * 0.033;
-  const gel   = usd * 2.74;
-  return { usd, gel, cr, hasV, hasI, perM, label: info.label };
+  const dur    = +document.getElementById('s-dur').value;
+  const res    = vxRes();
+  const nImg   = vxRefs.images.length;
+  // A pasted link has no known length, so it's priced at the 15 s maximum.
+  const audSec = vxRefs.audios.reduce((s, r) => s + (r.dur || VX.maxClipSec), 0);
+  const vidSec = vxRefs.videos.reduce((s, r) => s + Math.ceil(r.dur || VX.maxClipSec), 0);
+  const raw = dur * VX.perSec[vxSpeed()][res]
+    + (nImg ? VX.refImgFee * (1 + Math.max(0, nImg - 5)) : 0)
+    + (audSec ? VX.refAudioPer5s * Math.ceil(audSec / 5) : 0)
+    + vidSec * VX.refVidPerSec[res];
+  const cr  = Math.max(1, Math.round(raw * 1.3 / 0.033 * 10) / 10);
+  const usd = cr * 0.033;
+  return { usd, gel: usd * 2.74, cr };
 }
 function calcCost() {
-  const { usd, gel, hasV, hasI, perM, rateText, label } = computeVideoCost();
-  document.getElementById('cost-val').textContent  = `$${usd.toFixed(2)} · ${gel.toFixed(2)}₾`;
-  const mode = hasV ? 'V2V' : (hasI ? 'I2V' : 'T2V');
-  document.getElementById('cost-mode').textContent = `${label} · ${mode} · ${rateText || '$' + perM.toFixed(2) + '/M tokens'}`;
+  const { usd, gel } = computeVideoCost();
+  document.getElementById('cost-val').textContent = `$${usd.toFixed(2)} · ${gel.toFixed(2)}₾`;
 }
 function calcImgCost() {
   const q = getBtnGroupValue('img-quality-group') || 'high';
@@ -1901,114 +1881,198 @@ function updateCreditsDisplay() {
   badge.style.background  = low ? 'rgba(220,38,38,0.08)'    : 'var(--bg2)';
 }
 
-// ══ IMAGES ════════════════════════════════════════════════════════════
-function addImages(inp) {
-  imgs = [...imgs, ...Array.from(inp.files)].slice(0, 9);
-  inp.value = '';
-  renderThumbs();
-}
-function clearImgs() { imgs = []; renderThumbs(); }
-function removeImg(i) { imgs.splice(i, 1); renderThumbs(); }
-function renderThumbs() {
-  calcCost();
-  const g = document.getElementById('img-thumbs');
-  g.innerHTML = '';
-  imgs.forEach((f, i) => {
-    const w = document.createElement('div'); w.className = 'thumb-wrap';
-    const img = document.createElement('img'); img.className = 'thumb'; img.src = URL.createObjectURL(f); img.title = f.name;
-    const del = document.createElement('button'); del.className = 'thumb-del'; del.textContent = '×'; del.onclick = () => removeImg(i);
-    w.appendChild(img); w.appendChild(del); g.appendChild(w);
+// ══ REFERENCES + FRAMES (Vivix) ═══════════════════════════════════════
+// Each file goes to /api/vivix-upload the moment it's picked, so Generate only
+// sends Vivix's own file URLs. Images are shrunk to ≤2048 px JPEG first.
+let refSeq = 0;
+const REF_ICON = { images: '🖼', audios: '🎵', videos: '🎬' };
+const REF_NOUN = { images: 'reference images', audios: 'reference audio clips', videos: 'reference videos' };
+
+function mediaDuration(file, tag) {
+  return new Promise(resolve => {
+    const el = document.createElement(tag);
+    el.preload = 'metadata';
+    const u = URL.createObjectURL(file);
+    el.onloadedmetadata = () => { URL.revokeObjectURL(u); resolve(isFinite(el.duration) ? el.duration : 0); };
+    el.onerror = () => { URL.revokeObjectURL(u); resolve(0); };
+    el.src = u;
   });
-  document.getElementById('clr-imgs').hidden = !imgs.length;
 }
 
-// ══ VIDEO ══════════════════════════════════════════════════════════════
-async function uploadVidFile(inp) {
-  const file = inp.files[0]; if (!file) return;
-  if (file.size > 512 * 1024 * 1024) return toast('Video too large (max 512 MB)', 'err');
+// Vivix takes images between 1:4 and 4:1; shrink big photos so they fit our 4 MB cap.
+function shrinkImage(file, maxSide = 2048) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const u = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(u);
+      const w = img.naturalWidth, h = img.naturalHeight;
+      if (!w || !h) return reject(new Error('Could not read this image'));
+      if (w / h > 4 || h / w > 4) return reject(new Error('Image is too long or too tall (max 4:1)'));
+      const k = Math.min(1, maxSide / Math.max(w, h));
+      const c = document.createElement('canvas');
+      c.width = Math.round(w * k); c.height = Math.round(h * k);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => b ? resolve(b) : reject(new Error('Could not convert this image')), 'image/jpeg', 0.9);
+    };
+    img.onerror = () => { URL.revokeObjectURL(u); reject(new Error('Could not read this image')); };
+    img.src = u;
+  });
+}
 
-  let duration = 0;
+// Returns { blob, thumb } ready to upload. HEIC that the browser can't draw goes up as is.
+async function prepareImage(file) {
   try {
-    duration = await new Promise((resolve, reject) => {
-      const v = document.createElement('video');
-      v.preload = 'metadata';
-      const url = URL.createObjectURL(file);
-      v.onloadedmetadata = () => { URL.revokeObjectURL(url); resolve(v.duration); };
-      v.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read video metadata')); };
-      v.src = url;
-    });
+    const blob = await shrinkImage(file);
+    return { blob, thumb: URL.createObjectURL(blob) };
   } catch (e) {
-    inp.value = '';
-    return toast('Could not read video duration. Please try a different file.', 'err');
+    if (/hei[cf]/i.test(file.type + file.name)) return { blob: file, thumb: '' };
+    throw e;
   }
-  if (duration && duration > 15.5) {
-    inp.value = '';
-    return toast(`Reference video must be 15 seconds or less (this one is ${duration.toFixed(1)}s)`, 'err');
+}
+
+async function uploadToVivix(kind, blob) {
+  if (!authToken) throw new Error('Sign in first');
+  if (blob.size > VX.maxUploadMB * 1024 * 1024)
+    throw new Error(`File is ${(blob.size / 1048576).toFixed(1)} MB — max ${VX.maxUploadMB} MB here` + (kind === 'videos' ? '. For a bigger video, paste a link.' : ''));
+  const r = await fetch('/api/vivix-upload?kind=' + kind, {
+    method: 'POST',
+    headers: { 'Content-Type': blob.type || 'application/octet-stream', 'Authorization': 'Bearer ' + authToken },
+    body: blob,
+  });
+  const j = await safeJson(r);
+  if (!r.ok || !j.url) throw new Error(j.error || 'Upload failed');
+  return j.url;
+}
+
+function refsTotalSec(kind) { return vxRefs[kind].reduce((s, r) => s + (r.dur || 0), 0); }
+
+async function addRefFiles(kind, inp) {
+  const files = Array.from(inp.files || []);
+  inp.value = '';
+  for (const file of files) {
+    if (vxRefs[kind].length >= VX.max[kind]) { toast(`Up to ${VX.max[kind]} ${REF_NOUN[kind]}`, 'warn'); break; }
+    const item = { id: ++refSeq, name: file.name, status: 'uploading', url: '', dur: 0, thumb: '' };
+    if (kind !== 'images') {
+      item.dur = await mediaDuration(file, kind === 'audios' ? 'audio' : 'video');
+      if (item.dur > VX.maxClipSec + 0.5) { toast(`${file.name}: max ${VX.maxClipSec} s (this one is ${item.dur.toFixed(1)} s)`, 'err'); continue; }
+      if (refsTotalSec(kind) + item.dur > VX.maxTotalSec + 0.5) { toast(`All ${REF_NOUN[kind]} together must be ${VX.maxTotalSec} s or less`, 'err'); continue; }
+    }
+    vxRefs[kind].push(item);
+    renderRefs(); calcCost();
+    (async () => {
+      try {
+        let blob = file;
+        if (kind === 'images') ({ blob, thumb: item.thumb } = await prepareImage(file));
+        renderRefs();
+        item.url = await uploadToVivix(kind, blob);
+        item.status = 'ready';
+      } catch (e) {
+        vxRefs[kind] = vxRefs[kind].filter(r => r !== item);
+        toast(`${file.name}: ${e.message}`, 'err');
+        calcCost();
+      }
+      renderRefs();
+    })();
   }
+}
 
-  const zone = document.getElementById('vid-zone');
-  const inner = document.getElementById('vid-zone-inner');
-  const st = document.getElementById('vid-url-status');
-  zone.classList.add('filled');
-  document.getElementById('vid-del').hidden = false;
+function addRefVideoLink(url, dur) {
+  const inp = document.getElementById('ref-vid-link');
+  url = (url || inp.value).trim();
+  if (!/^https:\/\//i.test(url)) return toast('Paste a public https:// video link', 'err');
+  if (vxRefs.videos.length >= VX.max.videos) return toast(`Up to ${VX.max.videos} ${REF_NOUN.videos}`, 'warn');
+  const name = decodeURIComponent(url.split('?')[0].split('/').pop() || '') || 'Video link';
+  vxRefs.videos.push({ id: ++refSeq, name, status: 'ready', url, dur: dur || 0, link: true });
+  inp.value = '';
+  renderRefs(); calcCost();
+}
+function removeRef(kind, id) { vxRefs[kind] = vxRefs[kind].filter(r => r.id !== id); renderRefs(); calcCost(); }
+function hideRefsSection() {
+  vxRefs = { images: [], audios: [], videos: [] };
+  renderRefs(); calcCost();
+  hideOptSection('gen-refs-panel', 'gen-refs-toggle');
+}
 
-  const uploadFile = file;
-  inner.innerHTML = `<div class="vid-text">Uploading ${uploadFile.name}…</div><div style="font-size:11px;color:var(--text3);margin-top:4px">${(uploadFile.size/1024/1024).toFixed(1)} MB — please wait</div>`;
-  st.style.color = 'var(--text3)'; st.textContent = 'Uploading to temporary host…';
-
-  try {
-    const r = await fetch('/upload-temp?name=' + encodeURIComponent(uploadFile.name), {
-      method: 'POST',
-      headers: { 'Content-Type': uploadFile.type || 'video/mp4' },
-      body: uploadFile
+function renderRefs() {
+  for (const k of ['images', 'audios', 'videos'])
+    document.getElementById('ref-count-' + k).textContent = `(${vxRefs[k].length}/${VX.max[k]})`;
+  const list = document.getElementById('ref-list');
+  list.innerHTML = '';
+  for (const kind of ['images', 'audios', 'videos']) {
+    vxRefs[kind].forEach((r, i) => {
+      const row  = document.createElement('div'); row.className = 'ref-item';
+      const pic  = document.createElement(r.thumb ? 'img' : 'div');
+      if (r.thumb) pic.src = r.thumb; else { pic.className = 'ref-ico'; pic.textContent = REF_ICON[kind]; }
+      const name = document.createElement('div'); name.className = 'ref-name';
+      name.textContent = (kind === 'images' ? `Image ${i + 1} · ` : '') + r.name; name.title = r.name;
+      const meta = document.createElement('div'); meta.className = 'ref-meta';
+      meta.textContent = r.status === 'uploading' ? 'Uploading…' : r.dur ? r.dur.toFixed(1) + ' s' : r.link ? 'Link' : 'Ready';
+      const del  = document.createElement('button'); del.textContent = '×'; del.title = 'Remove';
+      del.onclick = () => removeRef(kind, r.id);
+      row.append(pic, name, meta, del);
+      list.appendChild(row);
     });
-    const j = await r.json();
-    if (!j.url) throw new Error(j.error || 'No URL returned');
-    vidUrl = j.url;
-    vidDurSec = duration || 0;
-    document.getElementById('vid-url-input').value = vidUrl;
-    inner.innerHTML = `<div class="vid-text" style="color:var(--green)">${file.name}</div><div style="font-size:11px;color:var(--text3);margin-top:4px">Ready · expires in 24h</div>`;
-    st.style.color = 'var(--green)'; st.textContent = '✓ Uploaded — URL ready';
-    calcCost();
-  } catch(e) {
-    zone.classList.remove('filled');
-    inner.innerHTML = `<div class="vid-text">Click to upload a reference video</div>`;
-    document.getElementById('vid-del').hidden = true;
-    st.style.color = 'var(--red)'; st.textContent = '⚠️ Upload failed: ' + e.message;
-    inp.value = '';
   }
 }
 
-function onVidUrlInput(val) {
-  vidUrl = val.trim();
-  vidDurSec = 0;
-  const st = document.getElementById('vid-url-status');
-  if (!vidUrl) { st.textContent = ''; calcCost(); return; }
-  if (!vidUrl.startsWith('http')) {
-    st.style.color = 'var(--red)'; st.textContent = '⚠️ Must be a public https:// URL'; calcCost(); return;
-  }
-  st.style.color = 'var(--green)'; st.textContent = '✓ Reference video set';
-  calcCost();
-}
-function clearVid(e) {
-  e && e.stopPropagation();
-  vidUrl = '';
-  vidDurSec = 0;
-  document.getElementById('vid-url-input').value = '';
-  document.getElementById('vid-url-status').textContent = '';
-  document.getElementById('vid-file-input').value = '';
-  document.getElementById('vid-zone').classList.remove('filled');
-  document.getElementById('vid-del').hidden = true;
-  document.getElementById('vid-zone-inner').innerHTML = `<div class="vid-icon">🎥</div><div class="vid-text">Click to upload a reference video</div>`;
-  calcCost();
-}
+// Library "Use as Ref" → reference video link (its length is known from the item).
 function useAsReference(url) {
-  vidUrl = url;
-  showOptSection('gen-vid-panel', 'gen-vid-toggle');
-  document.getElementById('vid-url-input').value = url;
-  onVidUrlInput(url);
+  showOptSection('gen-refs-panel', 'gen-refs-toggle');
   goPage('generate', document.getElementById('tab-generate'));
-  toast('Reference video set! Write your Scene 2 prompt and generate.', 'ok');
+  const item = lib.find(i => i.url === url);
+  addRefVideoLink(url, item?.dur || 0);
+  toast('Added as a reference video.', 'ok');
+}
+
+let framePicking = 'first';
+function pickFrame(which) { framePicking = which; document.getElementById('frame-input').click(); }
+async function onFramePicked(inp) {
+  const file = inp.files[0]; inp.value = '';
+  if (!file) return;
+  const which = framePicking;
+  const slot = { name: file.name, status: 'uploading', url: '', thumb: '' };
+  vxFrames[which] = slot; renderFrames();
+  try {
+    const { blob, thumb } = await prepareImage(file);
+    slot.thumb = thumb; renderFrames();
+    slot.url = await uploadToVivix('images', blob);
+    slot.status = 'ready';
+  } catch (e) {
+    if (vxFrames[which] === slot) vxFrames[which] = null;
+    toast(`${file.name}: ${e.message}`, 'err');
+  }
+  renderFrames();
+}
+function clearFrame(which, e) { e && e.stopPropagation(); vxFrames[which] = null; renderFrames(); }
+function hideFramesSection() {
+  vxFrames = { first: null, last: null };
+  renderFrames();
+  hideOptSection('gen-frames-panel', 'gen-frames-toggle');
+}
+function renderFrames() {
+  for (const which of ['first', 'last']) {
+    const el = document.getElementById('frame-' + which);
+    const f  = vxFrames[which];
+    const key = which === 'first' ? 'vid.firstFrame' : 'vid.lastFrame';
+    el.innerHTML = '';
+    el.classList.toggle('filled', !!f);
+    if (f && f.thumb) { const img = document.createElement('img'); img.src = f.thumb; el.appendChild(img); }
+    const cap = document.createElement('div');
+    if (f) { cap.className = 'frame-status'; cap.textContent = f.status === 'uploading' ? 'Uploading…' : t(key); }
+    else {
+      const lbl = document.createElement('span'); lbl.dataset.i18n = key; lbl.textContent = t(key);
+      cap.append('+ ', lbl);
+    }
+    el.appendChild(cap);
+    if (f) {
+      const d = document.createElement('button'); d.className = 'frame-del'; d.textContent = '×'; d.title = 'Remove';
+      d.onclick = e => clearFrame(which, e);
+      el.appendChild(d);
+    }
+  }
 }
 
 // ══ SAFE JSON ═════════════════════════════════════════════════════════
@@ -2171,28 +2235,27 @@ async function urlToDataUrl(urlOrDataUrl, targetAspect) {
 }
 
 // ══ GENERATE ══════════════════════════════════════════════════════════
-// The payload is built server side now (/api/generate-video) so the model's
-// own quirks — 2.0's `aspect_ratio` vs 2.5's `ratio`, duration limits, the
-// omni-reference task type — live in one place with the API key.
+// Sends only settings + Vivix file URLs; the server builds the Vivix job
+// (/api/generate-video → vivixSubmit) so the key never reaches the browser.
 async function doGenerate() {
   const pt = document.getElementById('prompt').value.trim();
-  if (!pt)     return toast('Enter a prompt', 'err');
+  if (!pt) return toast('Enter a prompt', 'err');
 
-  const mtag  = vidModelTag();
-  const minfo = vidModelInfo();
-  const res   = minfo.res || '480p';
-  const ratio = getBtnGroupValue('ratio-group') || '9:16';
-  const dur   = +document.getElementById('s-dur').value;
-  const audio = minfo.noAudioToggle ? true : document.getElementById('s-audio').checked;
-  if (minfo.maxImgs && imgs.length > minfo.maxImgs)
-    return toast(`${minfo.label} takes up to ${minfo.maxImgs} reference images — remove ${imgs.length - minfo.maxImgs}.`, 'err');
+  const speed  = vxSpeed(), res = vxRes(), peMode = vxPe();
+  const ratio  = getBtnGroupValue('ratio-group') || '9:16';
+  const dur    = +document.getElementById('s-dur').value;
+  const refs   = [...vxRefs.images, ...vxRefs.audios, ...vxRefs.videos];
+  const frames = [vxFrames.first, vxFrames.last].filter(Boolean);
+  if ([...refs, ...frames].some(r => r.status !== 'ready')) return toast('Wait for the uploads to finish', 'warn');
+  if (refs.length && frames.length)
+    return toast("First / last frames can't be combined with references — remove one or the other.", 'err');
 
   const btn = document.getElementById('gen-btn');
   btn.disabled = true; btn.textContent = 'Working...';
   showProg('Checking balance...');
 
   let costUsd = 0;
-  let submitFailed = false;   // charged, but BytePlus never created a task
+  let submitFailed = false;   // charged, but Vivix never created a job
 
   try {
     costUsd = computeVideoCost().usd;
@@ -2206,47 +2269,42 @@ async function doGenerate() {
     userBalance = cj.balance;
     updateCreditsDisplay();
 
-    showProg('Preparing files...');
-    const content = [{ type: 'text', text: pt }];
-
-    for (let i = 0; i < imgs.length; i++) {
-      showProg(`Reading image ${i+1}/${imgs.length}...`);
-      const dataUrl = await fileToDataUrl(imgs[i], ratio);
-      content.push({ type: 'image_url', image_url: { url: dataUrl }, role: 'reference_image' });
-    }
-    if (vidUrl.trim().startsWith('http')) {
-      content.push({ type: 'video_url', video_url: { url: vidUrl.trim() }, role: 'reference_video' });
-    }
-
     showProg('Submitting generation task...');
     const r = await fetch('/api/generate-video', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
-      body: JSON.stringify({ model: mtag, content, audio, ratio, duration: dur, resolution: res })
+      body: JSON.stringify({
+        model: VX.model, speed, resolution: res, peMode, ratio, duration: dur, prompt: pt,
+        refImages: vxRefs.images.map(r => r.url),
+        refAudios: vxRefs.audios.map(r => r.url),
+        refVideos: vxRefs.videos.map(r => r.url),
+        firstFrame: vxFrames.first?.url || null,
+        lastFrame:  vxFrames.last?.url  || null,
+      })
     });
     const j = await safeJson(r);
     const taskId = j.id;
     if (!taskId) {
-      // Nothing was created, so the balance we just took back out is owed back.
+      // Nothing was created, so the balance we just took is owed back.
       submitFailed = true;
       throw new Error(j.error?.message || j.error || JSON.stringify(j).substring(0, 400));
     }
 
     toast('Task submitted! Polling for result...', 'ok');
-    const job = { id: taskId, prompt: pt, model: j.model || mtag, res, ratio,
-                  dur: j.duration || dur, audio, wm: false, content,
+    const job = { id: taskId, prompt: pt, model: j.model || VX.model, res: j.resolution || res,
+                  ratio: j.ratio || ratio, dur: j.duration || dur, audio: true, wm: false,
                   cost: costUsd, ts: Date.now(), status: 'running' };
     jobs.push(job);
     saveJobs();
     poll(job);
 
-    btn.disabled = false; btn.textContent = 'Generate Video';
+    btn.disabled = false; btn.textContent = t('vid.generate');
     hideProg();
 
   } catch(e) {
     if (submitFailed) refundCredits(costUsd);
     toast(friendlyErr(e.message), 'err');
-    btn.disabled = false; btn.textContent = 'Generate Video';
+    btn.disabled = false; btn.textContent = t('vid.generate');
     hideProg();
   }
 }
@@ -2254,6 +2312,9 @@ async function doGenerate() {
 // ══ POLLING ════════════════════════════════════════════════════════════
 function poll(job) {
   let n = 0;
+  // Vivix often finishes in under a minute: check every 10 s for the first
+  // 5 minutes, then every 30 s (80 checks ≈ 30 min). Seedance stays at 30 s.
+  const gap = () => job.id.startsWith('vx_') && n < 30 ? 10000 : 30000;
   const run = async () => {
     if (++n > 80) { finish(job, null, 'Timed out'); return; }
     try {
@@ -2274,13 +2335,13 @@ function poll(job) {
           finish(job, null, d.error || 'Status: ' + d.status);
         }
       } else {
-        console.log('[poll] status =', d.status, '— waiting 30s');
+        console.log('[poll] status =', d.status, '— waiting', gap() / 1000 + 's');
         renderLib();
-        setTimeout(run, 30000);
+        setTimeout(run, gap());
       }
     } catch(e) {
       console.warn('[poll] error:', e.message);
-      setTimeout(run, 30000);
+      setTimeout(run, gap());
     }
   };
   setTimeout(run, 8000); // first check after 8s
@@ -2970,6 +3031,16 @@ const TRANSLATIONS = {
     'vid.maxDuration':'Max 15 seconds. Longer videos will be rejected.',
     'vid.clickUploadVid':'Click to upload a reference video',
     'vid.audio':'Audio','vid.generate':'Generate Video',
+    'vid.addRefs':'+ Add references (optional)','vid.refsLabel':'Reference',
+    'vid.refImage':'Image','vid.refAudio':'Audio','vid.refVideo':'Video',
+    'vid.refLinkPh':'Or paste a video link (https://...)','vid.add':'Add',
+    'vid.refsHint':'Audio and video: up to 15 s each and 20 s in total. Files up to 4 MB — for a bigger video, paste a link.',
+    'vid.addFrames':'+ Add first / last frame (optional)','vid.framesLabel':'Frames',
+    'vid.firstFrame':'First frame','vid.lastFrame':'Last frame',
+    'vid.framesHint':'The video starts on the first frame and/or ends on the last one. Use the same picture for both to make a loop. Can\'t be combined with references.',
+    'vid.speed':'Speed','vid.ultrafast':'Ultra Fast','vid.fast':'Fast','vid.auto':'Auto','vid.normal':'Normal',
+    'vid.ratio':'Aspect ratio','vid.duration':'Duration','vid.resolution':'Resolution',
+    'vid.promptEnh':'Prompt enhancement','vid.peStandard':'Standard','vid.peEnhanced':'Enhanced',
     'lib.title':'Library','lib.images':'Images','lib.videos':'Videos','lib.ads':'Ads',
     'lib.empty':'No content yet. Generate a video or image!',
     'ads.productImages':'Product Images',
@@ -3024,6 +3095,16 @@ const TRANSLATIONS = {
     'vid.maxDuration':'მაქს 15 წამი. გრძელი ვიდეოები უარყოფილი იქნება.',
     'vid.clickUploadVid':'სარეფერენციო ვიდეოს ასატვირთად დააჭირეთ',
     'vid.audio':'აუდიო','vid.generate':'ვიდეოს გენერაცია',
+    'vid.addRefs':'+ რეფერენსების დამატება (სურვილისამებრ)','vid.refsLabel':'რეფერენსი',
+    'vid.refImage':'სურათი','vid.refAudio':'აუდიო','vid.refVideo':'ვიდეო',
+    'vid.refLinkPh':'ან ჩასვით ვიდეოს ბმული (https://...)','vid.add':'დამატება',
+    'vid.refsHint':'აუდიო და ვიდეო: თითო 15 წამამდე, ჯამში 20 წამამდე. ფაილი 4 MB-მდე — დიდი ვიდეოსთვის ჩასვით ბმული.',
+    'vid.addFrames':'+ პირველი / ბოლო კადრის დამატება (სურვილისამებრ)','vid.framesLabel':'კადრები',
+    'vid.firstFrame':'პირველი კადრი','vid.lastFrame':'ბოლო კადრი',
+    'vid.framesHint':'ვიდეო იწყება პირველ კადრზე და/ან მთავრდება ბოლოზე. ორივეში ერთი სურათი — უწყვეტი ციკლი. რეფერენსებთან ერთად არ გამოიყენება.',
+    'vid.speed':'სიჩქარე','vid.ultrafast':'ულტრა სწრაფი','vid.fast':'სწრაფი','vid.auto':'ავტო','vid.normal':'ჩვეულებრივი',
+    'vid.ratio':'თანაფარდობა','vid.duration':'ხანგრძლივობა','vid.resolution':'გარჩევადობა',
+    'vid.promptEnh':'პრომპტის გაუმჯობესება','vid.peStandard':'სტანდარტული','vid.peEnhanced':'გაძლიერებული',
     'lib.title':'ბიბლიოთეკა','lib.images':'სურათები','lib.videos':'ვიდეოები','lib.ads':'რეკლამები',
     'lib.empty':'კონტენტი ჯერ არ არის. შექმენით ვიდეო ან სურათი!',
     'ads.productImages':'პროდუქტის სურათები',
@@ -3105,7 +3186,8 @@ applyMobileMode();
 setLang(currentLang);
 calcCost();
 calcImgCost();
-initVideoModels();
+renderRefs();
+renderFrames();
 // Sync library tab buttons to saved tab
 document.querySelectorAll('.lib-tab').forEach(b => {
   b.classList.toggle('active', b.dataset.libtab === libTab);
