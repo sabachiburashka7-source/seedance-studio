@@ -128,8 +128,11 @@ SSO tokens expire quickly; re-run `arkcli auth login` when a command reports it 
   turns the Seedance-style `content` array into a Vivix job (`vivixSubmit`). Vivix job ids
   are returned as `vx_<job_id>`, which is how `/api/video-task` knows to poll Vivix.
 - Fixed at **720p** (Vivix has no 480p). Ratios 16:9, 9:16, 1:1, 4:3, 3:4 — the page greys
-  out 21:9 for Vivix. No audio switch in the API, so the page hides the Audio row.
+  out 21:9 for Vivix. No audio switch in the API, so the page hides the Audio row —
+  output always has sound.
   Duration 5–15 s per the docs (the live API's error message says 5–30).
+- Real test on 2026-12-10: 5 s, 9:16, text-only → queued → processing → succeeded in
+  ~42 s; 720×1264 MP4 with an audio track, served from `clipgen-us.vivix.ai`.
 - References must be URLs from Vivix's own upload endpoints, so the server re-uploads:
   images ≤10 MB (max 8), video ≤20 MB and ≤15 s. Bytes are sniffed for the MIME type
   because Vivix rejects a declared type that doesn't match (20008).
